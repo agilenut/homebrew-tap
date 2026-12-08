@@ -3,10 +3,10 @@
 Casks that Homebrew disabled under its macOS Gatekeeper policy, kept
 installable here.
 
-Homebrew offers no flag to install a disabled cask anyway. But its Gatekeeper
-check runs during `brew audit`, which applies only to official taps, so a
-third-party tap can still carry the cask. Nothing about the download changes:
-the app is the same file from the same upstream release.
+Homebrew disables a cask whose download fails its Gatekeeper check, and offers
+no flag to install one regardless. But `brew audit` runs that check for official
+taps only, so a third-party tap can still carry such a cask. Nothing about the
+download changes: the app is the same file from the same upstream release.
 
 One cask so far: `alacritty`. Homebrew disabled it on 2026-09-01 because the
 `.dmg` from the Alacritty release is ad-hoc signed rather than notarized.
@@ -30,12 +30,15 @@ Use the full `agilenut/tap/alacritty` token every time, never a bare
 where the disabled cask is still present, so `brew install --cask alacritty`
 fails even with this tap added.
 
-If the official `alacritty` cask is still installed, uninstall it first with
-`brew uninstall --cask alacritty`. Homebrew keys installed casks by token
-alone, with no tap in the key, so it reads this one as already present and
-prints "Not upgrading alacritty, the latest version is already installed"
-without ever touching the app. Uninstalling leaves your configuration where it
-is, since removing that takes the separate `--zap` switch.
+Uninstall the official `alacritty` cask first, with
+`brew uninstall --cask alacritty`. Homebrew keys installed casks by token, with
+no tap in the key, so otherwise it reads the tap's cask as already installed
+and prints "Not upgrading alacritty, the latest version is already installed".
+You keep running the official cask's copy of Alacritty, and `brew upgrade` will
+not switch you to this tap's cask while the caskfile Homebrew has on record is
+the disabled official one.
+Uninstalling leaves your configuration alone, since removing that takes the
+separate `--zap` flag.
 
 ## What you are installing
 
@@ -72,21 +75,30 @@ settings. Without it the run pushes its branch, then fails on the refused pull
 request, leaving the branch behind with no pull request against it.
 
 Those pull requests arrive with no checks: GitHub starts no workflow run for a
-pull request opened with `GITHUB_TOKEN`. Check one yourself before merging.
-`brew fetch` reads the cask from the local tap checkout rather than from the
-pull request, and it trusts its download cache, so check the branch out there
-and pass `--force`:
+pull request opened with `GITHUB_TOKEN`, so the review is yours to do.
+
+Read the diff first. The command below evaluates the cask file as Ruby, so
+checking the branch out and fetching runs whatever that branch contains. Treat
+anything but `version` and the quoted hex in `sha256` as a code change.
+
+Then check the download. `brew fetch` reads the cask from the local tap
+checkout rather than from the pull request, and it trusts its download cache,
+so the branch has to be checked out there and the cache forced:
 
 ```sh
 cd "$(brew --repo agilenut/tap)"
-git fetch origin <branch> && git switch <branch>
-brew fetch --force --cask agilenut/tap/alacritty
+git fetch origin <branch> && git switch -C <branch> origin/<branch> \
+  && HOMEBREW_CASK_OPTS=--require-sha brew fetch --force --cask agilenut/tap/alacritty
 git switch main
 ```
 
-That fails if the pull request's `sha256` does not match what upstream serves
-now. The last line matters: `brew update` resets tap checkouts, and whichever
-branch is checked out there decides what later installs read. Read the whole
-diff before merging if it touches anything beyond `version` and `sha256`.
+`brew fetch` fails if the pull request's `sha256` does not match what upstream
+serves now, and `--require-sha` fails a `sha256` of `:no_check`. The `&&` chain
+is deliberate: without it a failed switch still runs the fetch, against `main`
+rather than the branch. A deleted `sha256` stanza is the one case left
+uncovered, because `brew fetch` then skips the cask and exits 0.
+
+Run the last line whatever happens. Until the checkout is back on `main`, any
+install of this cask on this machine reads the branch.
 
 [cask]: https://github.com/Homebrew/homebrew-cask
