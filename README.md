@@ -68,6 +68,11 @@ this tap's own files are under the same license.
 
 ## Maintaining
 
+After cloning, wire the lint hooks once with `brew install pre-commit &&
+pre-commit install`. CI lints the workflows and the cask; markdown, large files
+and secret detection run only in these hooks, so a fresh clone without them can
+commit a secret that nothing downstream will catch.
+
 Each cask keeps its `livecheck` block, so a daily `brew bump` run opens a pull
 request here when upstream releases a new version. That needs "Allow GitHub
 Actions to create and approve pull requests" enabled in the repository

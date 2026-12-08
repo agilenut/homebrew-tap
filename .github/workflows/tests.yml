@@ -41,6 +41,18 @@ jobs:
 
       - run: brew test-bot --only-setup
 
+      # Dependabot's action bumps edit these files and never run the local
+      # pre-commit hook. Runs actionlint's current release, not the revision
+      # the hook pins, so it can fail on a rule the hook does not have yet.
+      - name: Lint workflows
+        env:
+          TAP_NAME: ${{ steps.set-up-homebrew.outputs.tap-name }}
+        run: |
+          brew install actionlint
+          TAP_PATH="$(brew --repo "$TAP_NAME")"
+          cd "$TAP_PATH"
+          actionlint
+
       - run: brew test-bot --only-tap-syntax
 
       - run: brew test-bot --only-packages-detect

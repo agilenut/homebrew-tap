@@ -1,0 +1,79 @@
+# Pre-commit hooks for linting and formatting
+# Install: brew install pre-commit && pre-commit install
+# Run manually: pre-commit run --all-files
+#
+# Scoped down from the dotfiles repo's config to what this tap holds: two
+# workflows, a cask, and markdown. Hook versions are kept in step with that
+# repo so the same file lints the same way in both.
+
+# `pre-commit install` with no flags wires only the pre-commit hook, so the
+# commit-msg hook at the end needs declaring here or it never runs.
+default_install_hook_types: [pre-commit, commit-msg]
+
+# A hook naming no stage runs in every installed stage, which would hand
+# prettier the commit message file and fail the commit on "No matching files".
+# The commit-msg hook declares its own stage.
+default_stages: [pre-commit]
+
+repos:
+  # GitHub Actions workflow linting (actionlint) - validates syntax,
+  # expressions, and shellcheck's the run: steps. `tests.yml` runs it in CI
+  # too, because dependabot's action bumps never run a local hook.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  # Markdown linting (markdownlint-cli) - lint only, prettier handles formatting
+  # Settings in .markdownlint.yaml
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.43.0
+    hooks:
+      - id: markdownlint
+        types: [markdown]
+
+  # Prettier for general formatting (yaml, markdown)
+  # Uses .editorconfig for settings (indent_size, end_of_line, etc.)
+  - repo: https://github.com/pre-commit/mirrors-prettier
+    rev: v3.1.0
+    hooks:
+      - id: prettier
+        entry: prettier --write --ignore-unknown
+
+  # Cask style, using Homebrew's own rubocop rules rather than a general Ruby
+  # formatter. CI covers this through `brew test-bot --only-tap-syntax`.
+  - repo: local
+    hooks:
+      - id: brew-style
+        name: brew style (casks)
+        entry: brew style
+        language: system
+        files: ^Casks/.*\.rb$
+
+  # Basic file hygiene
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-added-large-files
+
+  # Secret detection. Nothing here should ever carry one, which is the point of
+  # checking on a public repo.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+
+  # Commit message rules (commit-msg)
+  - repo: local
+    hooks:
+      - id: no-attribution-trailers
+        name: no attribution trailers
+        # Keyed on the stable parts. A model's display name changes; the vendor
+        # address and the session host do not, and a co-author line naming
+        # either is the trailer whatever it calls itself. The leading anchors
+        # keep a message that merely quotes the rule in prose out of it.
+        entry: bash -c 'if grep -qiE "^[[:space:]]*(co-authored-by:.*(claude|anthropic)|claude-session:)|^[^[:alnum:]]*generated with \[?claude|claude\.ai/code/session" "$1"; then echo "Attribution trailer in commit message. Remove it - once it reaches a public main only a history rewrite can."; exit 1; fi' --
+        language: system
+        stages: [commit-msg]
