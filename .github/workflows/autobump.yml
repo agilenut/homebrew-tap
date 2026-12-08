@@ -19,6 +19,8 @@ defaults:
 
 jobs:
   autobump:
+    # A fork inherits the cron; only this repository should open bump requests.
+    if: github.repository == 'agilenut/homebrew-tap'
     runs-on: ubuntu-latest
     permissions:
       contents: write

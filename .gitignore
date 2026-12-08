@@ -1,0 +1,3 @@
+# Review and plan output stays local; this tap is public.
+.reviews/
+.plans/
