@@ -73,6 +73,20 @@ pre-commit install`. CI lints the workflows and the cask; markdown, large files
 and secret detection run only in these hooks, so a fresh clone without them can
 commit a secret that nothing downstream will catch.
 
+Workflows reference actions by version tag, and `.github/workflows/actions.lock`
+pins the commit behind each tag. After changing a `uses:` line by hand, run
+`gh actions-lock` and commit the lockfile, or CI fails. Dependabot updates the
+lockfile in its own pull requests.
+
+The lockfile format can change between releases, so use the release that the
+"Verify actions.lock" step in `tests.yml` pins. `gh extension install` won't
+replace a copy that's already installed, so if you have one, remove it first:
+
+```sh
+gh extension remove actions-lock
+gh extension install github/gh-actions-lock --pin <release>
+```
+
 Each cask keeps its `livecheck` block, so a daily `brew bump` run opens a pull
 request here when upstream releases a new version. That needs "Allow GitHub
 Actions to create and approve pull requests" enabled in the repository
