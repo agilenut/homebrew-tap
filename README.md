@@ -93,12 +93,14 @@ Actions to create and approve pull requests" enabled in the repository
 settings. Without it the run pushes its branch, then fails on the refused pull
 request, leaving the branch behind with no pull request against it.
 
-Those pull requests arrive with no checks: GitHub starts no workflow run for a
-pull request opened with `GITHUB_TOKEN`, so the review is yours to do.
+The run opens these pull requests with `GITHUB_TOKEN`, so GitHub holds their
+workflow runs until someone with write access selects "Approve workflows to run"
+on the pull request.
 
-Read the diff first. The command below evaluates the cask file as Ruby, so
-checking the branch out and fetching runs whatever that branch contains. Treat
-anything but `version` and the quoted hex in `sha256` as a code change.
+Read the diff before approving. CI and the command below both evaluate the cask
+file as Ruby, so approving the runs, or running `brew fetch` with the branch
+checked out, runs whatever that branch contains. Treat anything but `version` and the quoted
+hex in `sha256` as a code change.
 
 Then check the download. `brew fetch` reads the cask from the local tap
 checkout rather than from the pull request, and it trusts its download cache,
