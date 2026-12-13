@@ -69,22 +69,50 @@ this tap's own files are under the same license.
 ## Maintaining
 
 After cloning, wire the lint hooks once with `brew install pre-commit &&
-pre-commit install`. CI lints the workflows and the cask; markdown, large files
-and secret detection run only in these hooks, so a fresh clone without them can
-commit a secret that nothing downstream will catch.
+pre-commit install`. CI lints the workflows, the cask and the `.sh` scripts.
+The scripts follow Homebrew's shell style, which `.editorconfig` and the
+shellcheck hook match. Markdown, the
+[bats](https://github.com/bats-core/bats-core) tests in `tools/tests/`, large
+files and secret detection run only in these hooks, so a fresh clone without
+them can commit a secret that nothing downstream will catch.
+Run the tests by hand with `pre-commit run bats --all-files`.
+
+`tools/setup-github-repo.sh` sets the repository's GitHub settings, including
+the `main` ruleset with its required check and the list of actions allowed to
+run. Re-running it puts back anything changed in the UI; `--check` compares the
+live settings with the declared ones and changes nothing. `--help` says when it
+exits 1, and each run also names the one setting it can't set.
+
+Workflows reference actions by version tag, and `.github/workflows/actions.lock`
+pins the commit behind each tag. After changing a `uses:` line by hand, run
+`gh actions-lock` and commit the lockfile, or CI fails. Dependabot updates the
+lockfile in its own pull requests.
+
+The lockfile format can change between releases, so use the release that the
+"Verify actions.lock" step in `tests.yml` pins. `gh extension install` won't
+replace a copy that's already installed, so if you have one, remove it first:
+
+```sh
+gh extension remove actions-lock
+gh extension install github/gh-actions-lock --pin <release>
+```
 
 Each cask keeps its `livecheck` block, so a daily `brew bump` run opens a pull
 request here when upstream releases a new version. That needs "Allow GitHub
-Actions to create and approve pull requests" enabled in the repository
-settings. Without it the run pushes its branch, then fails on the refused pull
-request, leaving the branch behind with no pull request against it.
+Actions to create and approve pull requests", which the setup script turns on.
+Without it the run pushes its branch, then fails on the refused pull request,
+leaving the branch behind with no pull request against it.
 
-Those pull requests arrive with no checks: GitHub starts no workflow run for a
-pull request opened with `GITHUB_TOKEN`, so the review is yours to do.
+The run opens these pull requests with `GITHUB_TOKEN`, so GitHub holds their
+workflow runs until someone with write access selects "Approve workflows to run"
+on the pull request. The pull request can't merge until its required check
+passes.
 
-Read the diff first. The command below evaluates the cask file as Ruby, so
-checking the branch out and fetching runs whatever that branch contains. Treat
-anything but `version` and the quoted hex in `sha256` as a code change.
+Read the diff before approving the runs. CI and the command below both evaluate the cask
+file as Ruby, so approving the runs, or running `brew fetch` with the branch
+checked out, runs whatever that branch contains. If the diff changes anything
+but a plain version number in `version` and the quoted hex in `sha256`, review
+it as a code change before you approve the runs or run `brew fetch`.
 
 Then check the download. `brew fetch` reads the cask from the local tap
 checkout rather than from the pull request, and it trusts its download cache,

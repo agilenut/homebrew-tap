@@ -11,3 +11,11 @@ insert_final_newline = true
 [*.md]
 # Two trailing spaces = <br> in Markdown
 trim_trailing_whitespace = false
+
+# Shell scripts - shfmt formatting options. They match the flags `brew style`
+# passes to shfmt, since CI lints every *.sh in the tap with them.
+[{*.sh,*.bats}]
+binary_next_line = false
+block_next_line = true
+switch_case_indent = true
+space_redirects = false
