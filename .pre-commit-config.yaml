@@ -2,9 +2,9 @@
 # Install: brew install pre-commit && pre-commit install
 # Run manually: pre-commit run --all-files
 #
-# Scoped down from the dotfiles repo's config to what this tap holds: two
-# workflows, a cask, and markdown. Hook versions are kept in step with that
-# repo so the same file lints the same way in both.
+# Scoped down from the dotfiles repo's config to what this tap holds:
+# workflows, a cask, markdown, and the repo setup script. Hook versions are kept
+# in step with that repo so the same file lints the same way in both.
 
 # `pre-commit install` with no flags wires only the pre-commit hook, so the
 # commit-msg hook at the end needs declaring here or it never runs.
@@ -23,6 +23,20 @@ repos:
     rev: v1.7.12
     hooks:
       - id: actionlint
+
+  # Shell formatting (shfmt), using the shell section of .editorconfig
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.13.1-1
+    hooks:
+      - id: shfmt
+        files: \.(sh|bats)$
+
+  # Shell linting (shellcheck)
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+        args: [--severity=warning]
 
   # Markdown linting (markdownlint-cli) - lint only, prettier handles formatting
   # Settings in .markdownlint.yaml
@@ -64,6 +78,18 @@ repos:
     rev: v8.21.2
     hooks:
       - id: gitleaks
+
+  # Tests for the scripts in tools/. CI doesn't run them; they run here, on a
+  # commit that touches tools/.
+  - repo: local
+    hooks:
+      - id: bats
+        name: tools/ script tests (bats)
+        entry: bats tools/tests
+        language: node
+        additional_dependencies: [bats@1.13.0]
+        files: ^tools/
+        pass_filenames: false
 
   # Commit message rules (commit-msg)
   - repo: local

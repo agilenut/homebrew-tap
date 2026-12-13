@@ -15,6 +15,9 @@ defaults:
   run:
     shell: bash -xeuo pipefail {0}
 
+# The `test` job's check name is required on main. Before changing its key,
+# giving it a `name:` or a matrix, or adding a job that should be required,
+# read the steps at REQUIRED_CHECKS in tools/setup-github-repo.sh.
 jobs:
   test:
     runs-on: macos-latest

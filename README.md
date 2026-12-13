@@ -69,9 +69,17 @@ this tap's own files are under the same license.
 ## Maintaining
 
 After cloning, wire the lint hooks once with `brew install pre-commit &&
-pre-commit install`. CI lints the workflows and the cask; markdown, large files
-and secret detection run only in these hooks, so a fresh clone without them can
-commit a secret that nothing downstream will catch.
+pre-commit install`. CI lints the workflows and the cask; markdown, shell
+scripts, large files and secret detection run only in these hooks, so a fresh
+clone without them can commit a secret that nothing downstream will catch. The
+hooks also run the [bats](https://github.com/bats-core/bats-core) tests in
+`tools/tests/`; run them by hand with `pre-commit run bats --all-files`.
+
+`tools/setup-github-repo.sh` sets the repository's GitHub settings, including
+the `main` ruleset with its required check and the list of actions allowed to
+run. Re-running it puts back anything changed in the UI; `--check` compares the
+live settings with the declared ones and changes nothing. `--help` covers exit
+codes, and each run also names the one setting it can't set.
 
 Workflows reference actions by version tag, and `.github/workflows/actions.lock`
 pins the commit behind each tag. After changing a `uses:` line by hand, run
@@ -89,13 +97,14 @@ gh extension install github/gh-actions-lock --pin <release>
 
 Each cask keeps its `livecheck` block, so a daily `brew bump` run opens a pull
 request here when upstream releases a new version. That needs "Allow GitHub
-Actions to create and approve pull requests" enabled in the repository
-settings. Without it the run pushes its branch, then fails on the refused pull
-request, leaving the branch behind with no pull request against it.
+Actions to create and approve pull requests", which the setup script turns on.
+Without it the run pushes its branch, then fails on the refused pull request,
+leaving the branch behind with no pull request against it.
 
 The run opens these pull requests with `GITHUB_TOKEN`, so GitHub holds their
 workflow runs until someone with write access selects "Approve workflows to run"
-on the pull request.
+on the pull request. The pull request can't merge until its required check
+passes.
 
 Read the diff before approving. CI and the command below both evaluate the cask
 file as Ruby, so approving the runs, or running `brew fetch` with the branch
