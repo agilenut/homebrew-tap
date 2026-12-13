@@ -70,16 +70,16 @@ this tap's own files are under the same license.
 
 After cloning, wire the lint hooks once with `brew install pre-commit &&
 pre-commit install`. CI lints the workflows and the cask; markdown, shell
-scripts, large files and secret detection run only in these hooks, so a fresh
-clone without them can commit a secret that nothing downstream will catch. The
-hooks also run the [bats](https://github.com/bats-core/bats-core) tests in
-`tools/tests/`; run them by hand with `pre-commit run bats --all-files`.
+scripts, the [bats](https://github.com/bats-core/bats-core) tests in
+`tools/tests/`, large files and secret detection run only in these hooks, so a
+fresh clone without them can commit a secret that nothing downstream will catch.
+Run the tests by hand with `pre-commit run bats --all-files`.
 
 `tools/setup-github-repo.sh` sets the repository's GitHub settings, including
 the `main` ruleset with its required check and the list of actions allowed to
 run. Re-running it puts back anything changed in the UI; `--check` compares the
-live settings with the declared ones and changes nothing. `--help` covers exit
-codes, and each run also names the one setting it can't set.
+live settings with the declared ones and changes nothing. `--help` says when it
+exits 1, and each run also names the one setting it can't set.
 
 Workflows reference actions by version tag, and `.github/workflows/actions.lock`
 pins the commit behind each tag. After changing a `uses:` line by hand, run
@@ -106,7 +106,7 @@ workflow runs until someone with write access selects "Approve workflows to run"
 on the pull request. The pull request can't merge until its required check
 passes.
 
-Read the diff before approving. CI and the command below both evaluate the cask
+Read the diff before approving the runs. CI and the command below both evaluate the cask
 file as Ruby, so approving the runs, or running `brew fetch` with the branch
 checked out, runs whatever that branch contains. If the diff changes anything
 but a plain version number in `version` and the quoted hex in `sha256`, review
