@@ -108,8 +108,9 @@ passes.
 
 Read the diff before approving. CI and the command below both evaluate the cask
 file as Ruby, so approving the runs, or running `brew fetch` with the branch
-checked out, runs whatever that branch contains. Treat anything but `version` and the quoted
-hex in `sha256` as a code change.
+checked out, runs whatever that branch contains. If the diff changes anything
+but a plain version number in `version` and the quoted hex in `sha256`, review
+it as a code change before you approve the runs or run `brew fetch`.
 
 Then check the download. `brew fetch` reads the cask from the local tap
 checkout rather than from the pull request, and it trusts its download cache,
