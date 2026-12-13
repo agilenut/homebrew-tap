@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # ── Usage ────────────────────────────────────────────────────────────────
-usage() {
+usage()
+{
   cat <<EOF
 Usage: $(basename "$0") [--check]
 
@@ -53,7 +54,8 @@ esac
 }
 
 # ── Helpers ──────────────────────────────────────────────────────────────
-error() {
+error()
+{
   printf '\033[0;31m[ERROR]\033[0m %s\n' "$1" >&2
   exit 1
 }
@@ -97,102 +99,123 @@ readonly ACTIONS_APP_ID=15368
 DRIFT=0
 ok() { printf '  ok      %s\n' "$1"; }
 applied() { printf '  set     %s\n' "$1"; }
-drifted() {
+drifted()
+{
   printf '  DRIFT   %s\n' "$1"
   DRIFT=1
 }
-show_diff() {
-  diff -u --label declared --label live <(printf '%s\n' "$1") <(printf '%s\n' "$2") \
-    | sed 's/^/          /' || true
+show_diff()
+{
+  diff -u --label declared --label live <(printf '%s\n' "$1") <(printf '%s\n' "$2") |
+    sed 's/^/          /' || true
 }
-is_404() { grep -q "HTTP 404" <<<"$1"; }
 
 # The folder holding setup-github-repo.jq, the jq filters --check uses to
 # compare the declared and live settings.
 JQ_LIB=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 readonly JQ_LIB
 
-# setting <label> <method> <path> <payload>
+# setting <label> <method> <path> <payload> [<refused>]
 # Applies the payload, or with --check compares it with the live object read
-# from the same path. An empty path is the repository itself. Returns 1 when
-# applying fails, so a caller can report drift and carry on instead of stopping.
-setting() {
-  local label="$1" method="$2" path="$3" want="$4" live
-  if [[ "$MODE" == apply ]]; then
-    gh api --method "$method" "repos/${REPO}${path:+/$path}" --silent --input - <<<"$want" \
-      || return 1
-    applied "$label"
+# from the same path. An empty path is the repository itself. When GitHub
+# refuses the payload, the run stops with gh's error, unless <refused> (a
+# message) is given: then it reports drift with that message and carries on.
+setting()
+{
+  local label="$1" method="$2" path="$3" want="$4" refused="${5:-}" live
+  if [[ "${MODE}" == apply ]]
+  then
+    if gh api --method "${method}" "repos/${REPO}${path:+/${path}}" --silent --input - <<<"${want}"
+    then
+      applied "${label}"
+    elif [[ -n "${refused}" ]]
+    then
+      drifted "${label}: ${refused}"
+    else
+      exit 1
+    fi
     return
   fi
-  want=$(jq -S -L "$JQ_LIB" 'include "setup-github-repo"; sort_unordered' <<<"$want")
-  if ! live=$(gh api --method GET "repos/${REPO}${path:+/$path}" 2>&1); then
+  want=$(jq -S -L "${JQ_LIB}" 'include "setup-github-repo"; sort_unordered' <<<"${want}")
+  if ! live=$(gh api --method GET "repos/${REPO}${path:+/${path}}" 2>&1)
+  then
     # The selected-actions endpoint returns HTTP 409 while every action is
     # allowed, because the allowlist isn't in effect then.
-    if grep -Eq 'HTTP 409|"status":"409"' <<<"$live"; then
+    if grep -Eq 'HTTP 409|"status":"409"' <<<"${live}"
+    then
       drifted "${label}: not in effect"
       return
     fi
     error "Cannot read ${label}: ${live}"
   fi
-  live=$(jq -S -L "$JQ_LIB" --argjson want "$want" \
-    'include "setup-github-repo"; live_view($want)' <<<"$live")
-  if [[ "$live" == "$want" ]]; then
-    ok "$label"
+  live=$(jq -S -L "${JQ_LIB}" --argjson want "${want}" \
+    'include "setup-github-repo"; live_view($want)' <<<"${live}")
+  if [[ "${live}" == "${want}" ]]
+  then
+    ok "${label}"
   else
-    drifted "$label"
-    show_diff "$want" "$live"
+    drifted "${label}"
+    show_diff "${want}" "${live}"
   fi
 }
 
 # ── Prerequisites ────────────────────────────────────────────────────────
-check_prerequisites() {
-  command -v gh >/dev/null 2>&1 \
-    || error "GitHub CLI not found. Install: https://cli.github.com"
+check_prerequisites()
+{
+  command -v gh >/dev/null 2>&1 ||
+    error "GitHub CLI not found. Install: https://cli.github.com"
 
-  command -v jq >/dev/null 2>&1 \
-    || error "jq not found. Install: brew install jq"
+  command -v jq >/dev/null 2>&1 ||
+    error "jq not found. Install: brew install jq"
 
-  gh auth status >/dev/null 2>&1 \
-    || error "Not logged in to GitHub. Run: gh auth login"
+  gh auth status >/dev/null 2>&1 ||
+    error "Not logged in to GitHub. Run: gh auth login"
 
   REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
-  [[ "$REPO" == "$EXPECTED_REPO" ]] \
-    || error "This script configures ${EXPECTED_REPO}, but the checkout is ${REPO}."
+  [[ "${REPO}" == "${EXPECTED_REPO}" ]] ||
+    error "This script configures ${EXPECTED_REPO}, but the checkout is ${REPO}."
 
   VISIBILITY=$(gh repo view --json visibility -q .visibility)
   echo "${REPO} (${VISIBILITY}, ${MODE})"
 }
 
 # ── Security ─────────────────────────────────────────────────────────────
-configure_security() {
+configure_security()
+{
   echo "Security"
   local out
 
   # Alerts first: security updates need them, and the security-updates
   # endpoint accepts the call either way, so the reverse order leaves
   # updates off with no error.
-  if [[ "$MODE" == apply ]]; then
+  if [[ "${MODE}" == apply ]]
+  then
     gh api --method PUT "repos/${REPO}/vulnerability-alerts" --silent
     applied "Dependabot alerts"
     gh api --method PUT "repos/${REPO}/automated-security-fixes" --silent
     applied "Dependabot security updates"
   else
     # Alerts answer 204 when on and 404 when off.
-    if out=$(gh api --method GET "repos/${REPO}/vulnerability-alerts" 2>&1); then
+    if out=$(gh api --method GET "repos/${REPO}/vulnerability-alerts" 2>&1)
+    then
       ok "Dependabot alerts"
-    elif is_404 "$out"; then
+    elif grep -q "HTTP 404" <<<"${out}"
+    then
       drifted "Dependabot alerts: off"
     else
       error "Cannot read Dependabot alerts: ${out}"
     fi
     if out=$(gh api --method GET "repos/${REPO}/automated-security-fixes" \
-      -q '.enabled and (.paused | not)' 2>&1); then
-      if [[ "$out" == true ]]; then
+      -q '.enabled and (.paused | not)' 2>&1)
+    then
+      if [[ "${out}" == true ]]
+      then
         ok "Dependabot security updates"
       else
         drifted "Dependabot security updates: off or paused"
       fi
-    elif is_404 "$out"; then
+    elif grep -q "HTTP 404" <<<"${out}"
+    then
       drifted "Dependabot security updates: off"
     else
       error "Cannot read Dependabot security updates: ${out}"
@@ -202,18 +225,20 @@ configure_security() {
   # Secret scanning is free only on public repositories. Push protection
   # refuses a push that contains a secret, instead of reporting it after it
   # reaches the remote.
-  if [[ "$VISIBILITY" == "PUBLIC" ]]; then
+  if [[ "${VISIBILITY}" == "PUBLIC" ]]
+  then
     setting "secret scanning + push protection" PATCH "" '{
       "security_and_analysis": {
         "secret_scanning": { "status": "enabled" },
         "secret_scanning_push_protection": { "status": "enabled" }
       }
-    }' || drifted "secret scanning + push protection: GitHub refused them; turn both on under Settings -> Advanced Security"
+    }' "GitHub refused them; turn both on under Settings -> Advanced Security"
   fi
 }
 
 # ── Merge settings ───────────────────────────────────────────────────────
-configure_merge_settings() {
+configure_merge_settings()
+{
   echo "Merge settings"
 
   setting "squash merge only, auto-merge, update branch, delete on merge, no wiki" PATCH "" '{
@@ -244,7 +269,8 @@ configure_merge_settings() {
 }
 
 # ── Allowed actions ──────────────────────────────────────────────────────
-configure_allowed_actions() {
+configure_allowed_actions()
+{
   echo "Actions"
 
   # SHA pinning refuses any action not locked to a commit. Workflows keep
@@ -281,17 +307,18 @@ configure_allowed_actions() {
 }
 
 # ── main ruleset ─────────────────────────────────────────────────────────
-configure_ruleset() {
+configure_ruleset()
+{
   echo "Rulesets"
 
   # Requiring an approving review here needs can_approve_pull_request_reviews
   # turned off in configure_merge_settings first, or a workflow token could
   # give the approval.
   local contexts payload
-  contexts=$(printf '%s\n' "${REQUIRED_CHECKS[@]}" \
-    | jq -Rn --argjson app "$ACTIONS_APP_ID" '[inputs | {context: ., integration_id: $app}]')
+  contexts=$(printf '%s\n' "${REQUIRED_CHECKS[@]}" |
+    jq -Rn --argjson app "${ACTIONS_APP_ID}" '[inputs | {context: ., integration_id: $app}]')
 
-  payload=$(jq -n --argjson checks "$contexts" '{
+  payload=$(jq -n --argjson checks "${contexts}" '{
     name: "main",
     target: "branch",
     enforcement: "active",
@@ -331,17 +358,20 @@ configure_ruleset() {
   rulesets=$(gh api --method GET --paginate "repos/${REPO}/rulesets?includes_parents=false" \
     -q '.[] | "\(.id) \(.name)"')
 
-  ruleset "main" "$payload" "$rulesets"
+  ruleset "main" "${payload}" "${rulesets}"
 
   # A ruleset added in the UI is drift too, in either mode: this script never
   # deletes one, so it would otherwise stay unnoticed.
   local others="" id name
-  while read -r id name; do
-    if [[ -n "$id" && "$name" != main ]]; then
+  while read -r id name
+  do
+    if [[ -n "${id}" && "${name}" != main ]]
+    then
       others+="${others:+, }${name}"
     fi
-  done <<<"$rulesets"
-  if [[ -z "$others" ]]; then
+  done <<<"${rulesets}"
+  if [[ -z "${others}" ]]
+  then
     ok "no other rulesets"
   else
     drifted "rulesets other than main: ${others}"
@@ -350,19 +380,24 @@ configure_ruleset() {
 
 # ruleset <name> <payload> <rulesets>
 # <rulesets>: the "<id> <name>" lines configure_ruleset fetches.
-ruleset() {
+ruleset()
+{
   local name="$1" payload="$2" rulesets="$3" ruleset_id="" id rest
 
-  while read -r id rest; do
-    if [[ "$rest" == "$name" ]]; then
-      ruleset_id="$id"
+  while read -r id rest
+  do
+    if [[ "${rest}" == "${name}" ]]
+    then
+      ruleset_id="${id}"
     fi
-  done <<<"$rulesets"
+  done <<<"${rulesets}"
 
-  if [[ -n "$ruleset_id" ]]; then
-    setting "ruleset ${name}" PUT "rulesets/${ruleset_id}" "$payload"
-  elif [[ "$MODE" == apply ]]; then
-    gh api --method POST "repos/${REPO}/rulesets" --silent --input - <<<"$payload"
+  if [[ -n "${ruleset_id}" ]]
+  then
+    setting "ruleset ${name}" PUT "rulesets/${ruleset_id}" "${payload}"
+  elif [[ "${MODE}" == apply ]]
+  then
+    gh api --method POST "repos/${REPO}/rulesets" --silent --input - <<<"${payload}"
     applied "ruleset ${name} (created)"
   else
     drifted "ruleset ${name}: missing"
@@ -370,7 +405,8 @@ ruleset() {
 }
 
 # ── What this script cannot set ──────────────────────────────────────────
-print_manual_steps() {
+print_manual_steps()
+{
   cat <<EOF
 
 Check by hand, under Settings -> General -> Issues:
@@ -384,7 +420,8 @@ EOF
 }
 
 # ── Main ─────────────────────────────────────────────────────────────────
-main() {
+main()
+{
   check_prerequisites
   configure_security
   configure_merge_settings
@@ -393,15 +430,18 @@ main() {
   print_manual_steps
 
   echo
-  if [[ "$DRIFT" -ne 0 ]]; then
-    if [[ "$MODE" == apply ]]; then
+  if [[ "${DRIFT}" -ne 0 ]]
+  then
+    if [[ "${MODE}" == apply ]]
+    then
       echo "Settings applied, but drift remains that this script doesn't fix (DRIFT above)."
     else
       echo "Live settings differ from the declared ones (DRIFT above)."
     fi
     exit 1
   fi
-  if [[ "$MODE" == apply ]]; then
+  if [[ "${MODE}" == apply ]]
+  then
     echo "Settings applied. Run with --check to confirm the scripted settings match."
   else
     echo "Every scripted setting matches."

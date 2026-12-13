@@ -24,19 +24,20 @@ repos:
     hooks:
       - id: actionlint
 
-  # Shell formatting (shfmt), using the shell section of .editorconfig
+  # Shell formatting (shfmt), using the shell section of .editorconfig.
+  # block_next_line there needs shfmt 3.15.0 or later.
   - repo: https://github.com/scop/pre-commit-shfmt
-    rev: v3.13.1-1
+    rev: v3.15.0-1
     hooks:
       - id: shfmt
         files: \.(sh|bats)$
 
-  # Shell linting (shellcheck)
+  # Shell linting (shellcheck), with the checks `brew style` enables in CI
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.10.0.1
+    rev: v0.11.0.1
     hooks:
       - id: shellcheck
-        args: [--severity=warning]
+        args: [--enable=all, --external-sources]
 
   # Markdown linting (markdownlint-cli) - lint only, prettier handles formatting
   # Settings in .markdownlint.yaml

@@ -69,10 +69,12 @@ this tap's own files are under the same license.
 ## Maintaining
 
 After cloning, wire the lint hooks once with `brew install pre-commit &&
-pre-commit install`. CI lints the workflows and the cask; markdown, shell
-scripts, the [bats](https://github.com/bats-core/bats-core) tests in
-`tools/tests/`, large files and secret detection run only in these hooks, so a
-fresh clone without them can commit a secret that nothing downstream will catch.
+pre-commit install`. CI lints the workflows, the cask and the `.sh` scripts.
+The scripts follow Homebrew's shell style, which `.editorconfig` and the
+shellcheck hook match. Markdown, the
+[bats](https://github.com/bats-core/bats-core) tests in `tools/tests/`, large
+files and secret detection run only in these hooks, so a fresh clone without
+them can commit a secret that nothing downstream will catch.
 Run the tests by hand with `pre-commit run bats --all-files`.
 
 `tools/setup-github-repo.sh` sets the repository's GitHub settings, including
