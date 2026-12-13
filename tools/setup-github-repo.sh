@@ -68,18 +68,25 @@ readonly EXPECTED_REPO="agilenut/homebrew-tap"
 # value in parentheses. GitHub does not discover them: it stores exactly what
 # is listed here, and only when this script runs.
 #
-# Renaming a required job, or giving it a matrix, changes its check name. List
-# the new name here in the same commit. The ruleset blocks that pull request
-# until it has the new name, so:
-#   1. Read the branch's changes to this script, since running it from the
-#      branch applies everything the branch declares.
-#   2. From the branch, run --check and confirm the only drift is this list.
+# Renaming or removing a required job, or giving it a matrix, changes the
+# check names main requires. Change this list in the same commit. The pull
+# request with that commit stays blocked until the ruleset holds the new list. Run these steps
+# only from a branch you control: the script applies whatever the branch
+# declares with your admin token, and someone else can push to their branch
+# after you read it.
+#   1. Read the branch's changes to this script and setup-github-repo.jq.
+#   2. From the branch, run --check and confirm that every drifted setting is
+#      one the branch changes.
 #   3. Run the script from the branch, then merge the pull request.
-# Other open pull requests then wait on the new name until each is updated
-# from main.
+# For someone else's pull request, start a branch of your own from its head
+# commit, add the list change if it is missing, follow these steps from that
+# branch, and merge it in place of theirs.
 #
 # A new job is required only once it is listed here; run the script after the
 # pull request that lists it merges.
+#
+# After either change, other open pull requests wait on any newly required
+# check until each is updated from main.
 readonly REQUIRED_CHECKS=(test)
 
 # The GitHub Actions app. Each required check must come from it, so no other
@@ -227,7 +234,9 @@ configure_merge_settings() {
   # and approve pull requests" setting. The brew bump workflow opens its pull
   # requests with GITHUB_TOKEN, and opening them fails without this setting.
   # If the main ruleset ever requires an approving review, turn this off
-  # first: the token could then approve pull requests that people open.
+  # first: the token could then approve pull requests that people open. With
+  # this setting off, brew bump can't open its pull requests and needs another
+  # way to open them.
   setting "workflow token: read, may open and approve pull requests" PUT "actions/permissions/workflow" '{
     "default_workflow_permissions": "read",
     "can_approve_pull_request_reviews": true
