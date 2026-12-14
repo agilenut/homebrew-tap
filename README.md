@@ -50,6 +50,12 @@ an ad-hoc signature carries no Developer ID and no notarization ticket. The
 `sha256` in the cask pins the exact bytes, which catches a swapped release
 asset or a tampered download, but it attests nothing about what those bytes do.
 
+After a cask is copied, a bot updates its `version` and `sha256` when upstream
+releases a new version, and the update merges once CI passes, with no one
+reviewing it. CI checks that the download matches the new `sha256`, but the
+check can't catch a compromised upstream release, since the bot takes the
+`sha256` from the same download.
+
 The casks leave macOS's quarantine attribute in place on purpose. The first
 launch is blocked until you approve the app once in System Settings → Privacy &
 Security, and that prompt is how macOS tells you the app is not notarized.
@@ -97,41 +103,19 @@ gh extension remove actions-lock
 gh extension install github/gh-actions-lock --pin <release>
 ```
 
-Each cask keeps its `livecheck` block, so a daily `brew bump` run opens a pull
-request here when upstream releases a new version. That needs "Allow GitHub
-Actions to create and approve pull requests", which the setup script turns on.
-Without it the run pushes its branch, then fails on the refused pull request,
-leaving the branch behind with no pull request against it.
+### Bot pull requests
 
-The run opens these pull requests with `GITHUB_TOKEN`, so GitHub holds their
-workflow runs until someone with write access selects "Approve workflows to run"
-on the pull request. The pull request can't merge until its required check
-passes.
+The daily brew bump workflow and Dependabot open pull requests that merge
+themselves once the required `test` check passes. To stop one, close it; the
+bump workflow won't open that version again. A bump whose `test` fails stays
+open until someone fixes or closes it.
 
-Read the diff before approving the runs. CI and the command below both evaluate the cask
-file as Ruby, so approving the runs, or running `brew fetch` with the branch
-checked out, runs whatever that branch contains. If the diff changes anything
-but a plain version number in `version` and the quoted hex in `sha256`, review
-it as a code change before you approve the runs or run `brew fetch`.
-
-Then check the download. `brew fetch` reads the cask from the local tap
-checkout rather than from the pull request, and it trusts its download cache,
-so the branch has to be checked out there and the cache forced:
-
-```sh
-cd "$(brew --repo agilenut/tap)"
-git fetch origin <branch> && git switch -C <branch> origin/<branch> \
-  && HOMEBREW_CASK_OPTS=--require-sha brew fetch --force --cask agilenut/tap/alacritty
-git switch main
-```
-
-`brew fetch` fails if the pull request's `sha256` does not match what upstream
-serves now, and `--require-sha` fails a `sha256` of `:no_check`. The `&&` chain
-is deliberate: without it a failed switch still runs the fetch, against `main`
-rather than the branch. A deleted `sha256` stanza is the one case left
-uncovered, because `brew fetch` then skips the cask and exits 0.
-
-Run the last line whatever happens. Until the checkout is back on `main`, any
-install of this cask on this machine reads the branch.
+The `agilenut-automerge` GitHub App opens the bump pull requests and turns on
+auto-merge for them and for Dependabot's. Its client ID and private key are the
+`AUTOMERGE_APP_CLIENT_ID` and `AUTOMERGE_APP_PRIVATE_KEY` secrets, stored as
+both Actions and Dependabot secrets. Without them, bumps stop and nothing merges
+itself. To recreate the App, give it the permissions the `permission-*` inputs
+in `autobump.yml` and `automerge.yml` ask for, and install it on this
+repository only.
 
 [cask]: https://github.com/Homebrew/homebrew-cask
