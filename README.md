@@ -105,17 +105,28 @@ gh extension install github/gh-actions-lock --pin <release>
 
 ### Bot pull requests
 
-The daily brew bump workflow and Dependabot open pull requests that merge
-themselves once the required `test` check passes. To stop one, close it; the
-bump workflow won't open that version again. A bump whose `test` fails stays
-open until someone fixes or closes it.
+The daily brew bump workflow (`autobump.yml`) and Dependabot open pull
+requests that merge themselves once the required `test` check passes. To stop
+one, close it; the bump workflow won't open that version again. A bump whose
+`test` fails stays open until someone fixes or closes it.
 
 The `agilenut-automerge` GitHub App opens the bump pull requests and turns on
 auto-merge for them and for Dependabot's. Its client ID and private key are the
 `AUTOMERGE_APP_CLIENT_ID` and `AUTOMERGE_APP_PRIVATE_KEY` secrets, stored as
-both Actions and Dependabot secrets. Without them, bumps stop and nothing merges
-itself. To recreate the App, give it the permissions the `permission-*` inputs
-in `autobump.yml` and `automerge.yml` ask for, and install it on this
-repository only.
+both Actions secrets (for `autobump.yml`) and Dependabot secrets (for
+`automerge.yml`). Without them, bumps stop and nothing merges itself.
+
+To recreate the App, give it the permissions the `permission-*` inputs in
+`autobump.yml` and `automerge.yml` ask for, and install it on this repository
+only. Then store the secrets in both places:
+
+```sh
+key=$(op read "op://<vault>/<item>/<key>.pem") && [ -n "$key" ] &&
+  for app in actions dependabot; do
+    gh secret set AUTOMERGE_APP_CLIENT_ID --app "$app" --body "<client-id>"
+    printf '%s' "$key" | gh secret set AUTOMERGE_APP_PRIVATE_KEY --app "$app"
+  done
+unset key
+```
 
 [cask]: https://github.com/Homebrew/homebrew-cask
