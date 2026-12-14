@@ -2,12 +2,19 @@
 # checks main requires pass. The brew bump workflow turns on auto-merge for its
 # own pull requests.
 #
-# On `pull_request`, GitHub runs this file as it is on the pull request's
-# branch. The job runs only on pull requests Dependabot opened, and only
-# Dependabot and people with write access can change those branches, so no
-# one else's copy of this file sees the App key. A run started by Dependabot
-# reads only Dependabot secrets, so the App's client ID and key are stored
-# there too.
+# The job runs only when Dependabot both opened the pull request and started
+# the run, so a push by someone with write access to a Dependabot branch
+# doesn't turn on auto-merge as the App. A run started by Dependabot reads
+# only Dependabot secrets, so the App's client ID and key are stored there.
+#
+# Only Dependabot and people with write access can push to Dependabot
+# branches, and that limits who can reach the App key. The `if` can't: GitHub
+# runs this file as it is on the pull request's branch, so a push can remove
+# the `if`, and that run reads the key from the Actions secrets, where the
+# brew bump workflow needs it. One path needs no write access: a Dependabot
+# update to actions/create-github-app-token runs the new release with the key
+# before anyone reviews it. The cooldown in dependabot.yml gives a bad release
+# time to be caught.
 name: automerge
 
 on: pull_request
@@ -20,7 +27,9 @@ defaults:
 
 jobs:
   automerge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       # The merge happens as the App: a merge enabled with the workflow token
