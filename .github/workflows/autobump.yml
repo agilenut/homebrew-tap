@@ -21,6 +21,12 @@ on:
 
 permissions: {}
 
+# A push run and the scheduled run could otherwise both find no pull request
+# for a version and both try to open one.
+concurrency:
+  group: brew-bump
+  cancel-in-progress: false
+
 defaults:
   run:
     shell: bash -xeuo pipefail {0}
@@ -46,8 +52,12 @@ jobs:
           TAP_NAME: ${{ steps.set-up-homebrew.outputs.tap-name }}
         run: |
           TAP_PATH="$(brew --repo "$TAP_NAME")"
+          # livecheck lists a cask it found no version for as an error entry
+          # and still exits 0, so fail here with its message.
           brew livecheck --json --newer-only --tap "$TAP_NAME" |
-            jq -r '.[] | select(.cask) | "\(.cask) \(.version.latest)"' >"$RUNNER_TEMP/outdated"
+            jq -r '.[] | select(.cask)
+              | if .status == "error" then error("\(.cask): \(.messages | join("; "))")
+                else "\(.cask) \(.version.latest)" end' >"$RUNNER_TEMP/outdated"
           echo '[]' >"$RUNNER_TEMP/bumps.json"
           while read -r cask version; do
             # Downloads the new release and writes its version and sha256 into
