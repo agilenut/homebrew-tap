@@ -254,17 +254,9 @@ configure_merge_settings()
   # Default token permission is read, so a compromised action cannot push.
   # Each workflow also declares its own permissions; this is the repository
   # default behind them.
-  #
-  # can_approve_pull_request_reviews is the "Allow GitHub Actions to create
-  # and approve pull requests" setting. The brew bump workflow opens its pull
-  # requests with GITHUB_TOKEN, and opening them fails without this setting.
-  # If the main ruleset ever requires an approving review, turn this off
-  # first: the token could then approve pull requests that people open. With
-  # this setting off, brew bump can't open its pull requests and needs another
-  # way to open them.
-  setting "workflow token: read, may open and approve pull requests" PUT "actions/permissions/workflow" '{
+  setting "workflow token: read, can't open or approve pull requests" PUT "actions/permissions/workflow" '{
     "default_workflow_permissions": "read",
-    "can_approve_pull_request_reviews": true
+    "can_approve_pull_request_reviews": false
   }'
 }
 
@@ -311,9 +303,6 @@ configure_ruleset()
 {
   echo "Rulesets"
 
-  # Requiring an approving review here needs can_approve_pull_request_reviews
-  # turned off in configure_merge_settings first, or a workflow token could
-  # give the approval.
   local contexts payload
   contexts=$(printf '%s\n' "${REQUIRED_CHECKS[@]}" |
     jq -Rn --argjson app "${ACTIONS_APP_ID}" '[inputs | {context: ., integration_id: $app}]')

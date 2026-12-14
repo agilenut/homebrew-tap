@@ -1,4 +1,12 @@
-# brew tap-new uses this file to generate an autobump workflow for the new tap
+# brew tap-new generates an autobump workflow that runs `brew bump` with a
+# write token. This one splits that in two, so no Homebrew code ever runs
+# with write access or in the job that holds the key of the
+# agilenut-automerge GitHub App:
+# - `check` runs brew with a read-only token and outputs, for each cask with
+#   a newer upstream release, its name, version and sha256.
+# - `open-pr` runs only git, gh and the App token action. It checks each
+#   value's format, writes the cask's version and sha256 lines, and opens the
+#   pull request as the App with auto-merge on.
 name: brew bump
 
 on:
@@ -18,26 +26,128 @@ defaults:
     shell: bash -xeuo pipefail {0}
 
 jobs:
-  autobump:
+  check:
     # A fork inherits the cron; only this repository should open bump requests.
     if: github.repository == 'agilenut/homebrew-tap'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+    outputs:
+      bumps: ${{ steps.bumps.outputs.bumps }}
     steps:
       - name: Set up Homebrew
         id: set-up-homebrew
         uses: Homebrew/actions/setup-homebrew@2026.11.30.1
 
-      - name: Set up git
-        id: git_setup
-        uses: Homebrew/actions/git-user-config@2026.11.30.1
-
-      - name: Bump formulae and casks
+      - name: Find newer releases
+        id: bumps
         env:
-          HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_GIT_COMMITTER_NAME: ${{ steps.git_setup.outputs.name }}
-          HOMEBREW_GIT_COMMITTER_EMAIL: ${{ steps.git_setup.outputs.email }}
+          HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
           TAP_NAME: ${{ steps.set-up-homebrew.outputs.tap-name }}
-        run: brew bump --no-fork --open-pr --bump-synced --tap="$TAP_NAME"
+        run: |
+          TAP_PATH="$(brew --repo "$TAP_NAME")"
+          brew livecheck --json --newer-only --tap "$TAP_NAME" |
+            jq -r '.[] | select(.cask) | "\(.cask) \(.version.latest)"' >"$RUNNER_TEMP/outdated"
+          echo '[]' >"$RUNNER_TEMP/bumps.json"
+          while read -r cask version; do
+            # Downloads the new release and writes its version and sha256 into
+            # this runner's copy of the cask.
+            brew bump-cask-pr --write-only --no-audit --no-style \
+              --version "$version" "$TAP_NAME/$cask" </dev/null
+            sha256="$(grep -oE '^  sha256 "[0-9a-f]{64}"$' "$TAP_PATH/Casks/$cask.rb" | cut -d'"' -f2)"
+            jq --arg cask "$cask" --arg version "$version" --arg sha256 "$sha256" \
+              '. + [{cask: $cask, version: $version, sha256: $sha256}]' \
+              "$RUNNER_TEMP/bumps.json" >"$RUNNER_TEMP/next.json"
+            mv "$RUNNER_TEMP/next.json" "$RUNNER_TEMP/bumps.json"
+          done <"$RUNNER_TEMP/outdated"
+          echo "bumps=$(jq -c . "$RUNNER_TEMP/bumps.json")" >>"$GITHUB_OUTPUT"
+
+  open-pr:
+    needs: check
+    if: needs.check.outputs.bumps != '[]'
+    runs-on: ubuntu-latest
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        bump: ${{ fromJSON(needs.check.outputs.bumps) }}
+    steps:
+      # This job acts as the App because a pull request opened with the
+      # workflow token waits for someone to approve its CI runs, and a merge
+      # it enables starts no CI on main.
+      - name: Get App token
+        id: app-token
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ secrets.AUTOMERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # The values come from a job that ran Homebrew's code, so they reach the
+      # script only through env and must match these patterns before use. The
+      # version pattern leaves out `/`, `?` and `#{}`, since the cask builds
+      # its download URL from the version. A compromised `check` job could
+      # still name an older real release, and nothing after it would stop
+      # that bump.
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          CASK: ${{ matrix.bump.cask }}
+          VERSION: ${{ matrix.bump.version }}
+          SHA256: ${{ matrix.bump.sha256 }}
+        run: |
+          [[ "$CASK" =~ ^[a-z0-9][a-z0-9-]*$ ]]
+          [[ "$VERSION" =~ ^[0-9A-Za-z][0-9A-Za-z._,+-]*$ ]]
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
+          branch="bump-$CASK-$VERSION"
+          # If a pull request for this version already exists, leave a closed
+          # or merged one alone, and make sure an open one has auto-merge on,
+          # in case an earlier run stopped before turning it on. The `head`
+          # filter names this repository's owner, so GitHub leaves out pull
+          # requests from forks whose branch has the same name; otherwise
+          # anyone could, by opening such pull requests, block a bump or make
+          # this job open a new pull request for a bump that was closed.
+          pr="$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f head="$GITHUB_REPOSITORY_OWNER:$branch" -f state=all \
+            --jq '.[0] // {} | "\(.state // "") \(.number // "")"')"
+          read -r state number <<<"$pr"
+          case "$state" in
+            closed)
+              echo "Pull request #$number for $branch is closed or merged; leaving it."
+              exit 0
+              ;;
+            open)
+              echo "Pull request #$number for $branch is open; turning auto-merge on."
+              gh pr merge --auto --squash --repo "$GITHUB_REPOSITORY" "$number"
+              exit 0
+              ;;
+            *) ;;
+          esac
+
+          gh repo clone "$GITHUB_REPOSITORY" tap -- --depth=1
+          cd tap
+          gh auth setup-git
+          bot="${APP_SLUG}[bot]"
+          user_id="$(gh api "/users/$bot" --jq .id)"
+          git config user.name "$bot"
+          git config user.email "$user_id+$bot@users.noreply.github.com"
+
+          file="Casks/$CASK.rb"
+          sed -i -E \
+            -e "s/^  version \"[^\"]*\"$/  version \"$VERSION\"/" \
+            -e "s/^  sha256 \"[0-9a-f]{64}\"$/  sha256 \"$SHA256\"/" \
+            "$file"
+          # Fail unless only the version and sha256 lines changed; any other
+          # diff means the cask has a shape this job doesn't handle.
+          [[ "$(git diff --numstat)" == $'2\t2\t'"$file" ]]
+
+          git switch -c "$branch"
+          git commit -am "$CASK $VERSION"
+          # Overwrites a branch an earlier run pushed before it stopped
+          # short of opening the pull request.
+          git push --force origin "$branch"
+          gh pr create --head "$branch" --title "$CASK $VERSION" \
+            --body "Created by the brew bump workflow."
+          gh pr merge --auto --squash "$branch"
