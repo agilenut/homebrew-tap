@@ -1,6 +1,6 @@
 # Turns on auto-merge for Dependabot's pull requests, so each merges once the
-# checks main requires pass. Bump pull requests turn on their own auto-merge
-# in the brew bump workflow.
+# checks main requires pass. The brew bump workflow turns on auto-merge for its
+# own pull requests.
 #
 # On `pull_request`, GitHub runs this file as it is on the pull request's
 # branch. The job runs only on pull requests Dependabot opened, and only

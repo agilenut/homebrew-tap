@@ -84,7 +84,7 @@ jobs:
     steps:
       # This job acts as the App because a pull request opened with the
       # workflow token waits for someone to approve its CI runs, and a merge
-      # it enables starts no CI on main.
+      # enabled with that token starts no CI on main.
       - name: Get App token
         id: app-token
         uses: actions/create-github-app-token@v3.4.0
@@ -117,7 +117,7 @@ jobs:
           # in case an earlier run stopped before turning it on. The `head`
           # filter names this repository's owner, so GitHub leaves out pull
           # requests from forks whose branch has the same name; otherwise
-          # anyone could, by opening such pull requests, block a bump or make
+          # anyone could open such pull requests to block a bump, or to make
           # this job open a new pull request for a bump that was closed.
           pr="$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" \
             -f head="$GITHUB_REPOSITORY_OWNER:$branch" -f state=all \

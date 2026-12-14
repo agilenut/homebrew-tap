@@ -113,8 +113,9 @@ open until someone fixes or closes it.
 The `agilenut-automerge` GitHub App opens the bump pull requests and turns on
 auto-merge for them and for Dependabot's. Its client ID and private key are the
 `AUTOMERGE_APP_CLIENT_ID` and `AUTOMERGE_APP_PRIVATE_KEY` secrets, stored as
-both Actions and Dependabot secrets. Without them, bumps stop and nothing merges itself. To recreate the
-App, give it the permissions the `permission-*` inputs in `autobump.yml` and
-`automerge.yml` ask for, and install it on this repository only.
+both Actions and Dependabot secrets. Without them, bumps stop and nothing merges
+itself. To recreate the App, give it the permissions the `permission-*` inputs
+in `autobump.yml` and `automerge.yml` ask for, and install it on this
+repository only.
 
 [cask]: https://github.com/Homebrew/homebrew-cask
