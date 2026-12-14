@@ -8,13 +8,13 @@
 # only Dependabot secrets, so the App's client ID and key are stored there.
 #
 # Only Dependabot and people with write access can push to Dependabot
-# branches, and that limits who can reach the App key. The `if` can't: GitHub
-# runs this file as it is on the pull request's branch, so a push can remove
-# the `if`, and that run reads the key from the Actions secrets, where the
-# brew bump workflow needs it. One path needs no write access: a Dependabot
-# update to actions/create-github-app-token runs the new release with the key
-# before anyone reviews it. The cooldown in dependabot.yml gives a bad release
-# time to be caught.
+# branches, and that is what limits who can reach the App key. The `if`
+# doesn't: GitHub runs this file as it is on the pull request's branch, so a
+# push can remove the `if`, and that run reads the key from the Actions
+# secrets, where the brew bump workflow needs it. One path needs no write
+# access: a Dependabot update to actions/create-github-app-token runs the new
+# release with the key before anyone reviews it. The cooldown in
+# dependabot.yml gives a bad release time to be caught.
 name: automerge
 
 on: pull_request

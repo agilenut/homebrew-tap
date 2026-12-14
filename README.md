@@ -122,9 +122,9 @@ only. Then store the secrets in both places:
 
 ```sh
 key=$(op read "op://<vault>/<item>/<key>.pem") && [ -n "$key" ] &&
-  for app in actions dependabot; do
-    gh secret set AUTOMERGE_APP_CLIENT_ID --app "$app" --body "<client-id>"
-    printf '%s' "$key" | gh secret set AUTOMERGE_APP_PRIVATE_KEY --app "$app"
+  for store in actions dependabot; do
+    gh secret set AUTOMERGE_APP_CLIENT_ID --app "$store" --body "<client-id>"
+    printf '%s' "$key" | gh secret set AUTOMERGE_APP_PRIVATE_KEY --app "$store"
   done
 unset key
 ```

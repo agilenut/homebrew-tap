@@ -405,7 +405,7 @@ ruleset()
 # ── Automerge secrets ────────────────────────────────────────────────────
 # Checks the secrets exist in both stores, in both modes. It never stores
 # them: storing a secret needs its value, and this script takes no input. The
-# README's "Bot pull requests" section says how to recreate them.
+# README's "Bot pull requests" section says how to store them.
 check_automerge_secrets()
 {
   echo "Secrets"
