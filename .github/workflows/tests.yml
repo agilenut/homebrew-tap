@@ -4,6 +4,10 @@
 name: Test Tap
 
 on:
+  # Main doesn't require a branch to be up to date before merging, so two
+  # merges close together can leave main in a state no pull request tested.
+  # "Verify actions.lock" also checks on each merge that every tag still
+  # points at its pinned commit.
   push:
     branches:
       - main

@@ -1,5 +1,5 @@
-# Filters setup-github-repo.sh --check uses to compare a declared payload with
-# the live object GitHub returns. Tested in tools/tests/setup-github-repo.bats.
+# Filters setup-github-repo.sh uses to compare declared settings with the live
+# ones GitHub returns. Tested in tools/tests/setup-github-repo.bats.
 # Load with:
 #   jq -L tools 'include "setup-github-repo"; ...'
 
@@ -25,3 +25,9 @@ def pick($w):
 
 # The live object reduced to what --check compares with the sorted $want.
 def live_view($want): sort_unordered | pick($want);
+
+# Reads live secret names as raw input, one per line (run with -Rn), and prints
+# "ok <name>" or "missing <name>" for each name in $want, in $want's order.
+def secret_status($want):
+  [inputs | select(. != "")] as $live
+  | $want[] | if IN($live[]) then "ok \(.)" else "missing \(.)" end;

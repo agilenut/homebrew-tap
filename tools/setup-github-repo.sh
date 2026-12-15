@@ -18,9 +18,12 @@ Without --check it sets every value without reading the current one, so
 re-running it puts back anything changed in the UI. Run --check first when a
 change in the UI might have been deliberate.
 
-Without --check it also exits 1 when drift remains that it can't fix: GitHub
-refused secret scanning, or a ruleset other than 'main' exists (the script
-never deletes one). Any other refused setting stops the run with gh's error.
+Without --check it also exits 1 when drift remains that it can't fix:
+  - GitHub refused secret scanning
+  - a ruleset other than 'main' exists (the script never deletes one)
+  - an Actions or Dependabot secret the bot workflows need is missing
+    (the script never stores a secret)
+Any other refused setting stops the run with gh's error.
 
 It configures agilenut/homebrew-tap and stops with an error when run from any
 other checkout. One setting cannot be scripted and is printed as a reminder
@@ -95,6 +98,12 @@ readonly REQUIRED_CHECKS=(test)
 # app or token that can write check runs can report a passing one.
 readonly ACTIONS_APP_ID=15368
 
+# The agilenut-automerge App's client ID and key. autobump.yml reads them from
+# the Actions secrets, and automerge.yml from the Dependabot secrets, so each
+# store needs both. Without them, bumps stop and bot pull requests stop
+# merging themselves.
+readonly AUTOMERGE_SECRETS=(AUTOMERGE_APP_CLIENT_ID AUTOMERGE_APP_PRIVATE_KEY)
+
 # ── Reporting ────────────────────────────────────────────────────────────
 DRIFT=0
 ok() { printf '  ok      %s\n' "$1"; }
@@ -110,8 +119,8 @@ show_diff()
     sed 's/^/          /' || true
 }
 
-# The folder holding setup-github-repo.jq, the jq filters --check uses to
-# compare the declared and live settings.
+# The folder holding setup-github-repo.jq, the jq filters that compare the
+# declared and live settings.
 JQ_LIB=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 readonly JQ_LIB
 
@@ -393,6 +402,35 @@ ruleset()
   fi
 }
 
+# ── Automerge secrets ────────────────────────────────────────────────────
+# Checks the secrets exist in both stores, in both modes. It never stores
+# them: storing a secret needs its value, and this script takes no input. The
+# README's "Bot pull requests" section says how to store them.
+check_automerge_secrets()
+{
+  echo "Secrets"
+
+  local want store names report status name
+  want=$(printf '%s\n' "${AUTOMERGE_SECRETS[@]}" | jq -Rn '[inputs]')
+  for store in actions dependabot
+  do
+    names=$(gh api --method GET --paginate "repos/${REPO}/${store}/secrets" \
+      -q '.secrets[].name' 2>&1) ||
+      error "Cannot read ${store} secrets: ${names}"
+    report=$(jq -Rnr -L "${JQ_LIB}" --argjson want "${want}" \
+      'include "setup-github-repo"; secret_status($want)' <<<"${names}")
+
+    while read -r status name
+    do
+      case "${status}" in
+        ok) ok "${store} ${name}" ;;
+        missing) drifted "${store} ${name}: missing; store it as the README's \"Bot pull requests\" section says" ;;
+        *) error "Unexpected secret_status line: ${status} ${name}" ;;
+      esac
+    done <<<"${report}"
+  done
+}
+
 # ── What this script cannot set ──────────────────────────────────────────
 print_manual_steps()
 {
@@ -416,6 +454,7 @@ main()
   configure_merge_settings
   configure_allowed_actions
   configure_ruleset
+  check_automerge_secrets
   print_manual_steps
 
   echo
