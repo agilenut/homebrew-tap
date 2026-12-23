@@ -5,12 +5,12 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/autobump.yml':
         - 'actions/create-github-app-token@v3.4.0'
-        - 'homebrew/actions@2026.12.07.1'
+        - 'homebrew/actions@2026.12.16.1'
     '.github/workflows/automerge.yml':
         - 'actions/create-github-app-token@v3.4.0'
     '.github/workflows/tests.yml':
         - 'actions/cache@v6.1.0'
-        - 'homebrew/actions@2026.12.07.1'
+        - 'homebrew/actions@2026.12.16.1'
 dependencies:
     'actions/cache@v6.1.0':
         ref: 'v6.1.0'
@@ -22,8 +22,8 @@ dependencies:
         commit: 'sha1-f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
         owner_id: 44036562
         repo_id: 642580244
-    'homebrew/actions@2026.12.07.1':
-        ref: '2026.12.07.1'
-        commit: 'sha1-b5774e604ae5b43db5b6eb59a831cb604f1ce660'
+    'homebrew/actions@2026.12.16.1':
+        ref: '2026.12.16.1'
+        commit: 'sha1-0b16b605ebbe8881267b416ec353d8c56db035f2'
         owner_id: 1503512
         repo_id: 202511568
